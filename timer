@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Classroom Countdown Timer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+  <style>
+    :root { color-scheme: dark; --time-progress: 0; }
+    body { font-family: 'Inter', system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; }
+
+    .glass {
+      background: linear-gradient(180deg, rgba(255,255,255,0.10) 0%, rgba(255,255,255,0.04) 100%);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.15);
+    }
+    .tick {
+      transition: transform 120ms ease, text-shadow 120ms ease;
+    }
+    body { transition: background 300ms linear; }
+    .tick-animate {
+      transform: scale(1.04);
+      text-shadow: 0 0 24px rgba(59, 130, 246, 0.55);
+    }
+    @keyframes pulse-bg {
+      0%, 100% { box-shadow: 0 0 0 rgba(255, 99, 99, 0.0); }
+      50% { box-shadow: 0 0 80px rgba(255, 99, 99, 0.35); }
+    }
+    .timesup-pulse {
+      animation: pulse-bg 1.6s ease-in-out infinite;
+    }
+    @keyframes pop-in {
+      0% { transform: translateY(12px) scale(0.98); opacity: 0; }
+      100% { transform: translateY(0) scale(1); opacity: 1; }
+    }
+    .pop-in { animation: pop-in 260ms ease forwards; }
+  </style>
+</head>
+<body class="min-h-screen text-white selection:bg-blue-500/30"
+  style="background: linear-gradient(90deg, gold 0%, black 0%, black 100%); background-size: 100% 100%;">
+
+  <!-- BELL SOUND AUDIO ELEMENT -->
+  <audio id="bellSound" src="https://cdn.pixabay.com/audio/2022/07/26/audio_124bfa22e0.mp3"></audio>
+
+  <div class="max-w-4xl mx-auto px-6 py-8 lg:py-12">
+    <!-- Header -->
+    <div class="flex items-center justify-between mb-6">
+      <div class="flex items-center gap-3">
+        <div class="h-9 w-9 rounded-xl bg-blue-500/20 flex items-center justify-center ring-1 ring-white/10">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" class="text-blue-300">
+            <path d="M6 2v3M18 2v3M4 11h16M5 7h14a2 2 0 012 2v9a3 3 0 01-3 3H6a3 3 0 01-3-3V9a2 2 0 012-2z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M12 13v5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <h1 class="text-2xl md:text-3xl font-extrabold tracking-tight">Classroom Countdown</h1>
+      </div>
+      <button id="fullscreenBtn" class="hidden sm:inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-white/10 hover:bg-white/15 active:bg-white/20 ring-1 ring-white/15 transition text-sm">
+        <svg id="fullscreenIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" class="opacity-90">
+          <path d="M8 3H5a2 2 0 00-2 2v3M16 3h3a2 2 0 012 2v3M8 21H5a2 2 0 01-2-2v-3M16 21h3a2 2 0 002-2v-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+        Fullscreen
+      </button>
+    </div>
+
+    <!-- Main Card -->
+    <div id="card" class="glass rounded-3xl p-5 md:p-7 lg:p-8 shadow-2xl">
+      <!-- Timer + Ring -->
+      <div class="flex flex-col md:flex-row items-center md:items-stretch gap-6 md:gap-8">
+        <div class="relative w-[240px] h-[240px] md:w-[280px] md:h-[280px] mx-auto">
+          <!-- Ring: background track -->
+          <svg class="absolute inset-0" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet">
+            <circle cx="50" cy="50" r="45" stroke="rgba(255,255,255,0.15)" stroke-width="6" fill="none"/>
+            <!-- Progress ring -->
+            <circle id="progressRing" cx="50" cy="50" r="45" stroke="url(#grad)" stroke-width="6" fill="none"
+                    stroke-linecap="round"
+                    transform="rotate(-90 50 50)"
+                    stroke-dasharray="282.743"
+                    stroke-dashoffset="282.743"/>
+            <defs>
+              <linearGradient id="grad" x1="0" x2="1" y1="0" y2="1">
+                <stop offset="0%" stop-color="#22d3ee"/>
+                <stop offset="50%" stop-color="#60a5fa"/>
+                <stop offset="100%" stop-color="#a78bfa"/>
+              </linearGradient>
+            </defs>
+          </svg>
+
+          <!-- Time Display -->
+          <div class="absolute inset-0 grid place-items-center">
+            <div class="text-center">
+              <div id="timeLabel" class="text-xs tracking-widest uppercase text-white/60 mb-2">Ready</div>
+              <div id="timeDisplay" class="tick font-extrabold leading-none">
+                <span class="text-6xl md:text-7xl lg:text-8xl tracking-tight">00:00</span>
+              </div>
+              <div id="subLabel" class="text-[10px] md:text-xs text-white/50 mt-3">Use the quick buttons to set a time</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Controls -->
+        <div class="flex-1 w-full">
+          <!-- Quick Adds -->
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
+            <button id="add5" class="px-4 py-3 rounded-xl bg-blue-500/90 hover:bg-blue-500 active:scale-[0.99] transition font-semibold ring-1 ring-white/10">+5 min</button>
+            <button id="add1" class="px-4 py-3 rounded-xl bg-cyan-500/90 hover:bg-cyan-500 active:scale-[0.99] transition font-semibold ring-1 ring-white/10">+1 min</button>
+            <button id="add30" class="px-4 py-3 rounded-xl bg-violet-500/90 hover:bg-violet-500 active:scale-[0.99] transition font-semibold ring-1 ring-white/10">+30 sec</button>
+            <button id="add10" class="px-4 py-3 rounded-xl bg-amber-500/90 hover:bg-amber-500 active:scale-[0.99] transition font-semibold ring-1 ring-white/10">+10 sec</button>
+          </div>
+
+          <!-- Row 2 -->
+          <div class="grid grid-cols-3 gap-3 md:gap-4 mt-3 md:mt-4">
+            <button id="clearBtn" class="px-4 py-3 rounded-xl bg-white/10 hover:bg-white/15 active:bg-white/20 transition ring-1 ring-white/10 font-medium">Clear</button>
+            <button id="startBtn" class="col-span-2 px-4 py-3 rounded-xl bg-emerald-500/90 hover:bg-emerald-500 active:scale-[0.99] transition ring-1 ring-white/10 font-bold tracking-wide">Start</button>
+          </div>
+
+          <!-- Reset -->
+          <div class="mt-3 md:mt-4">
+            <button id="resetBtn" class="w-full px-4 py-3 rounded-xl bg-white/10 hover:bg-white/15 active:bg-white/20 transition ring-1 ring-white/10 font-medium">Reset</button>
+          </div>
+
+          <!-- Tip -->
+          <p class="text-[11px] md:text-xs text-white/50 mt-3">
+            Tip: You can only add time before starting, or while paused.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Time's Up Overlay -->
+  <div id="timesUp" class="fixed inset-0 hidden items-center justify-center p-6">
+    <div class="absolute inset-0 bg-black/50 backdrop-blur-sm"></div>
+    <div class="relative glass rounded-3xl p-6 md:p-8 max-w-md w-full text-center pop-in">
+      <div class="mx-auto mb-4 h-14 w-14 rounded-2xl bg-rose-500/20 ring-1 ring-white/10 grid place-items-center">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" class="text-rose-300">
+          <path d="M12 9v4M12 17h.01M10.29 3.86l-6.4 11.09a2.5 2.5 0 002.17 3.75h12.88a2.5 2.5 0 002.17-3.75L14.71 3.86a2.5 2.5 0 00-4.42 0z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <h2 class="text-2xl md:text-3xl font-extrabold">Time’s up!</h2>
+      <p class="text-white/70 mt-2">Great work. Want to run it again?</p>
+      <div class="mt-5 grid grid-cols-2 gap-3">
+        <button id="dismissBtn" class="px-4 py-3 rounded-xl bg-white/10 hover:bg-white/15 ring-1 ring-white/10">Close</button>
+        <button id="resetFromOverlay" class="px-4 py-3 rounded-xl bg-blue-500/90 hover:bg-blue-500 ring-1 ring-white/10 font-semibold">Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Elements
+    const timeDisplay = document.getElementById('timeDisplay');
+    const timeLabel = document.getElementById('timeLabel');
+    const subLabel = document.getElementById('subLabel');
+    const add5Btn = document.getElementById('add5');
+    const add1Btn = document.getElementById('add1');
+    const add30Btn = document.getElementById('add30');
+    const clearBtn = document.getElementById('clearBtn');
+    const startBtn = document.getElementById('startBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const timesUp = document.getElementById('timesUp');
+    const dismissBtn = document.getElementById('dismissBtn');
+    const resetFromOverlay = document.getElementById('resetFromOverlay');
+    const ring = document.getElementById('progressRing');
+    const fullscreenBtn = document.getElementById('fullscreenBtn');
+    const card = document.getElementById('card');
+
+    // State
+    let timeLeft = 0;            // seconds remaining
+    let running = false;
+    let endTimeMs = null;        // timestamp when it ends
+    let timerId = null;
+    let initialDuration = 0;     // captured when first starting
+    let hasStarted = false;      // whether initialDuration was captured
+
+    // Ring math
+    const RADIUS = 45;
+    const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
+    ring.style.strokeDasharray = CIRCUMFERENCE.toFixed(3);
+    setRing(0);
+
+    function setRing(progress) {
+      // Update body background to reflect progress (gold -> black)
+      const pct = (1 - Math.max(0, Math.min(1, progress))) * 100; // 0% when full time left, 100% when time's up
+      document.body.style.background = `linear-gradient(90deg, gold 0%, gold ${Math.max(0,100-pct).toFixed(1)}%, black ${Math.max(0,100-pct).toFixed(1)}%, black 100%)`;
+      // progress: 0 to 1 (1 = full)
+      const offset = CIRCUMFERENCE * (1 - Math.max(0, Math.min(1, progress)));
+      ring.style.strokeDashoffset = offset.toFixed(3);
+      ring.style.opacity = progress > 0 ? '1' : '0.25';
+    }
+
+    function formatTime(totalSeconds) {
+      totalSeconds = Math.max(0, Math.floor(totalSeconds));
+      const h = Math.floor(totalSeconds / 3600);
+      const m = Math.floor((totalSeconds % 3600) / 60);
+      const s = totalSeconds % 60;
+
+      if (h > 0) {
+        return `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+      } else {
+        return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+      }
+    }
+
+    function updateDisplay(tickAnimate = false) {
+      timeDisplay.innerHTML = `<span class="text-6xl md:text-7xl lg:text-8xl tracking-tight">${formatTime(timeLeft)}</span>`;
+      if (tickAnimate) {
+        timeDisplay.classList.add('tick-animate');
+        setTimeout(() => timeDisplay.classList.remove('tick-animate'), 120);
+      }
+
+      // Labels
+      if (!hasStarted && timeLeft === 0) {
+        timeLabel.textContent = 'Ready';
+        subLabel.textContent = 'Use the quick buttons to set a time';
+      } else if (!running) {
+        timeLabel.textContent = hasStarted ? 'Paused' : 'Set Time';
+        subLabel.textContent = hasStarted ? 'Press Start to continue' : 'Choose a quick add or press Start';
+      } else {
+        timeLabel.textContent = 'Counting down';
+        subLabel.textContent = 'Stay focused — you got this!';
+      }
+
+      // Ring progress
+      const progress = (hasStarted && initialDuration > 0) ? (timeLeft / initialDuration) : 0;
+      setRing(progress);
+
+      // Button states
+      startBtn.disabled = timeLeft <= 0 && !running;
+      add5Btn.disabled = running;
+      add1Btn.disabled = running;
+      add30Btn.disabled = running;
+      clearBtn.disabled = running && hasStarted;
+      resetBtn.disabled = !hasStarted && timeLeft === 0;
+      startBtn.textContent = running ? 'Pause' : (hasStarted ? 'Resume' : 'Start');
+
+      // Start button color cue
+      if (running) {
+        startBtn.classList.remove('bg-emerald-500/90','hover:bg-emerald-500');
+        startBtn.classList.add('bg-amber-500/90','hover:bg-amber-500');
+      } else {
+        startBtn.classList.add('bg-emerald-500/90','hover:bg-emerald-500');
+        startBtn.classList.remove('bg-amber-500/90','hover:bg-amber-500');
+      }
+    }
+
+    function addTime(seconds) {
+      if (running) return; // only before starting or while paused
+      timeLeft = Math.max(0, timeLeft + seconds);
+      updateDisplay(true);
+    }
+
+    function clearTime() {
+      if (running && hasStarted) return; // avoid clearing during active run
+      timeLeft = 0;
+      initialDuration = 0;
+      hasStarted = false;
+      updateDisplay();
+    }
+
+    function startPause() {
+      if (!running) {
+        if (timeLeft <= 0) return;
+        running = true;
+        if (!hasStarted) {
+          initialDuration = timeLeft;
+          hasStarted = true;
+        }
+        endTimeMs = Date.now() + timeLeft * 1000;
+        tick(); // immediate refresh
+        timerId = setInterval(tick, 100);
+        card.classList.remove('timesup-pulse');
+        timesUp.classList.add('hidden');
+      } else {
+        running = false;
+        if (timerId) { clearInterval(timerId); timerId = null; }
+        // Recalculate remaining immediately on pause
+        timeLeft = Math.max(0, Math.ceil((endTimeMs - Date.now())/1000));
+        updateDisplay();
+      }
+    }
+
+    function tick() {
+      const msLeft = endTimeMs - Date.now();
+      const newSeconds = Math.max(0, Math.ceil(msLeft / 1000));
+      if (newSeconds !== timeLeft) {
+        timeLeft = newSeconds;
+        updateDisplay(true);
+      }
+      if (msLeft <= 0) {
+        running = false;
+        if (timerId) { clearInterval(timerId); timerId = null; }
+        // Play bell sound
+        document.getElementById('bellSound').play();
+        // Show overlay
+        timesUp.classList.remove('hidden');
+        card.classList.add('timesup-pulse');
+      }
+    }
+
+    function resetTimer() {
+      running = false;
+      if (timerId) { clearInterval(timerId); timerId = null; }
+      if (hasStarted && initialDuration > 0) {
+        timeLeft = initialDuration;
+      } else {
+        timeLeft = 0;
+      }
+      timesUp.classList.add('hidden');
+      card.classList.remove('timesup-pulse');
+      updateDisplay();
+    }
+
+    // Events
+    add5Btn.addEventListener('click', () => addTime(5*60));
+    add1Btn.addEventListener('click', () => addTime(60));
+    add30Btn.addEventListener('click', () => addTime(30));
+    const add10Btn = document.getElementById('add10');
+    add10Btn.addEventListener('click', () => addTime(10));
+    clearBtn.addEventListener('click', clearTime);
+    startBtn.addEventListener('click', startPause);
+    resetBtn.addEventListener('click', resetTimer);
+    dismissBtn.addEventListener('click', () => timesUp.classList.add('hidden'));
+    resetFromOverlay.addEventListener('click', resetTimer);
+
+    // Fullscreen
+    fullscreenBtn.addEventListener('click', async () => {
+      try {
+        if (!document.fullscreenElement) {
+          await document.documentElement.requestFullscreen();
+          fullscreenBtn.innerHTML = `
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" class="opacity-90">
+              <path d="M8 3H5a2 2 0 00-2 2v3M16 3h3a2 2 0 012 2v3M8 21H5a2 2 0 01-2-2v-3M16 21h3a2 2 0 002-2v-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+            Exit Fullscreen
+          `;
+        } else {
+          await document.exitFullscreen();
+          fullscreenBtn.innerHTML = `
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" class="opacity-90">
+              <path d="M8 3H5a2 2 0 00-2 2v3M16 3h3a2 2 0 012 2v3M8 21H5a2 2 0 01-2-2v-3M16 21h3a2 2 0 002-2v-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+            Fullscreen
+          `;
+        }
+      } catch (e) {
+        // If fullscreen isn't allowed, we simply ignore
+      }
+    });
+    document.addEventListener('fullscreenchange', () => {
+      if (!document.fullscreenElement) {
+        fullscreenBtn.innerHTML = `
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" class="opacity-90">
+            <path d="M8 3H5a2 2 0 00-2 2v3M16 3h3a2 2 0 012 2v3M8 21H5a2 2 0 01-2-2v-3M16 21h3a2 2 0 002-2v-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+          Fullscreen
+        `;
+      }
+    });
+
+    // Init
+    updateDisplay();
+  </script>
+</body>
+</html>
